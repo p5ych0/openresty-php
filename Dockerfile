@@ -1,54 +1,63 @@
 # Build stage for compiling lua-resty-auto-ssl and setting up SSL certificates
-FROM openresty/openresty:alpine-fat AS builder
+FROM openresty/openresty:1.29.2.3-4-alpine-fat AS builder
 
 # Install build dependencies and install lua-resty-auto-ssl
 RUN apk add --no-cache --virtual .build-deps \
-        gcc \
-        libc-dev \
-        make \
-        openssl \
-        openssl-dev \
-        pcre-dev \
-        zlib-dev \
-        linux-headers \
-        gnupg \
-        libxslt-dev \
-        gd-dev \
-        geoip-dev \
-        perl-dev \
-        tar \
-        unzip \
-        zip \
-        g++ \
-        cmake \
-        lua \
-        lua-dev \
-        autoconf \
-        automake \
-    && PATH=$PATH:/usr/bin /usr/local/openresty/luajit/bin/luarocks install shell-games \
-    && PATH=$PATH:/usr/bin /usr/local/openresty/luajit/bin/luarocks install lua-resty-auto-ssl \
+    gcc \
+    libc-dev \
+    make \
+    openssl \
+    openssl-dev \
+    pcre-dev \
+    zlib-dev \
+    linux-headers \
+    gnupg \
+    libxslt-dev \
+    gd-dev \
+    geoip-dev \
+    perl-dev \
+    tar \
+    unzip \
+    zip \
+    g++ \
+    cmake \
+    lua \
+    lua-dev \
+    autoconf \
+    automake \
+    # GCC 15 (alpine 3.22) is strict about K&R declarations; sockproc (bundled by
+    # lua-resty-auto-ssl) compiles with `-Werror` and fails on a `void f()` signal
+    # handler signature. Wrap gcc to append `-Wno-error` so upstream Makefile's
+    # `-Werror` is neutralized without patching the rock.
+    && mkdir -p /tmp/ccwrap \
+    && printf '#!/bin/sh\nexec /usr/bin/gcc "$@" -Wno-error -Wno-error=incompatible-pointer-types -Wno-incompatible-pointer-types\n' > /tmp/ccwrap/gcc \
+    && chmod +x /tmp/ccwrap/gcc \
+    && PATH=/tmp/ccwrap:$PATH:/usr/bin /usr/local/openresty/luajit/bin/luarocks install shell-games \
+    && PATH=/tmp/ccwrap:$PATH:/usr/bin /usr/local/openresty/luajit/bin/luarocks install lua-resty-auto-ssl \
+    && rm -rf /tmp/ccwrap \
     && mkdir -p /etc/resty-auto-ssl \
     && mkdir -p /usr/local/openresty/luajit/bin/resty-auto-ssl \
     && openssl req -new -newkey rsa:4096 -days 365 -nodes -sha256 -x509 \
-       -keyout /etc/resty-auto-ssl/fallback.key \
-       -out /etc/resty-auto-ssl/fallback.crt \
-       -subj '/CN=localhost-sni-support-required-for-valid-ssl' \
-       -extensions EXT -config <( \
-         printf "[dn]\nCN=localhost\n[req]\ndistinguished_name = dn\n[EXT]\nsubjectAltName=DNS:localhost\nkeyUsage=digitalSignature\nextendedKeyUsage=serverAuth") \
+    -keyout /etc/resty-auto-ssl/fallback.key \
+    -out /etc/resty-auto-ssl/fallback.crt \
+    -subj '/CN=localhost-sni-support-required-for-valid-ssl' \
+    -extensions EXT -config <( \
+    printf "[dn]\nCN=localhost\n[req]\ndistinguished_name = dn\n[EXT]\nsubjectAltName=DNS:localhost\nkeyUsage=digitalSignature\nextendedKeyUsage=serverAuth") \
     && apk del .build-deps \
     && rm -rf /var/cache/apk/*
 
 # Production stage
-FROM openresty/openresty:alpine-fat
+FROM openresty/openresty:1.29.2.3-4-alpine-fat
 
 # Labels for metadata
 LABEL maintainer="OpenResty PHP Project" \
-      version="2.0" \
-      description="Modern OpenResty server for Laravel with auto-SSL" \
-      org.opencontainers.image.source="https://github.com/p5ych0/openresty-php"
+    version="1.29.2.3-4" \
+    description="Modern OpenResty server for Laravel with auto-SSL" \
+    org.opencontainers.image.source="https://github.com/p5ych0/openresty-php"
 
 # Install runtime dependencies
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
     bash \
     curl \
     diffutils \
@@ -75,16 +84,16 @@ COPY --from=builder /etc/resty-auto-ssl /etc/resty-auto-ssl
 
 # Create necessary directories with proper OpenResty structure
 RUN mkdir -p /var/cache/nginx \
-             /usr/local/openresty/nginx/logs \
-             /usr/local/openresty/nginx/conf.d \
-             /usr/local/openresty/nginx/client_body_temp \
-             /usr/local/openresty/nginx/proxy_temp \
-             /usr/local/openresty/nginx/fastcgi_temp \
-             /usr/local/openresty/nginx/uwsgi_temp \
-             /usr/local/openresty/nginx/scgi_temp \
-             /var/www/html/public \
+    /usr/local/openresty/nginx/logs \
+    /usr/local/openresty/nginx/conf.d \
+    /usr/local/openresty/nginx/client_body_temp \
+    /usr/local/openresty/nginx/proxy_temp \
+    /usr/local/openresty/nginx/fastcgi_temp \
+    /usr/local/openresty/nginx/uwsgi_temp \
+    /usr/local/openresty/nginx/scgi_temp \
+    /var/www/html/public \
     && rm -rf /etc/nginx/conf.d \
-              /usr/local/openresty/nginx/conf
+    /usr/local/openresty/nginx/conf
 
 # Create entrypoint script for dynamic user management
 COPY <<'EOF' /docker-entrypoint.sh
