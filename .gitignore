@@ -1,0 +1,16 @@
+# Local environment
+.env
+!.env.example
+
+# Runtime data created by setup.sh / docker-compose
+logs/
+www/
+ssl-certs/
+
+# Editor
+.vscode/
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/.headroom_wrap_*
+.remember/
