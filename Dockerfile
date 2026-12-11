@@ -1,5 +1,5 @@
 # Build stage for compiling lua-resty-auto-ssl and setting up SSL certificates
-FROM openresty/openresty:1.31.1.1-3-alpine-fat AS builder
+FROM openresty/openresty:1.31.9.1-2-alpine-fat AS builder
 
 # Install build dependencies and install lua-resty-auto-ssl
 RUN apk add --no-cache --virtual .build-deps \
@@ -47,11 +47,11 @@ RUN apk add --no-cache --virtual .build-deps \
     && rm -rf /var/cache/apk/*
 
 # Production stage
-FROM openresty/openresty:1.31.1.1-3-alpine-fat
+FROM openresty/openresty:1.31.9.1-2-alpine-fat
 
 # Labels for metadata
 LABEL maintainer="OpenResty PHP Project" \
-    version="1.31.1.1-3" \
+    version="1.31.9.1-2" \
     description="Modern OpenResty server for Laravel with auto-SSL" \
     org.opencontainers.image.source="https://github.com/p5ych0/openresty-php"
 
